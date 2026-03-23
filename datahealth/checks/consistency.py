@@ -67,7 +67,7 @@ def _analyse_column(series: pd.Series, col_name: str) -> dict:
             return result
 
         # Check: date stored as string
-        date_count = pd.to_datetime(non_null, errors='coerce', infer_datetime_format=True).notna().sum()
+        date_count = pd.to_datetime(non_null, errors='coerce', format='mixed').notna().sum()
         date_pct = date_count / len(non_null)
         if date_pct > 0.85:
             result["has_issue"] = True

@@ -247,6 +247,30 @@ def consistency_issues_chart(consistency_details: list) -> go.Figure:
     return fig
 
 
+def correlation_heatmap(df: pd.DataFrame) -> go.Figure:
+    """Heatmap showing correlation between numeric columns."""
+    num_df = df.select_dtypes(include=[np.number])
+    if num_df.shape[1] < 2:
+        fig = go.Figure()
+        fig.add_annotation(text="At least 2 numeric columns required for correlation.", x=0.5, y=0.5, showarrow=False)
+        fig.update_layout(**PLOTLY_LAYOUT, height=200)
+        return fig
+    
+    corr = num_df.corr().round(2)
+    fig = go.Figure(data=go.Heatmap(
+        z=corr.values,
+        x=corr.columns,
+        y=corr.index,
+        colorscale='RdBu',
+        zmin=-1, zmax=1,
+        text=corr.values,
+        texttemplate="%{text}",
+        hoverongaps=False,
+    ))
+    fig.update_layout(**PLOTLY_LAYOUT, height=450, title="Feature Correlation Heatmap")
+    return fig
+
+
 # ── Helpers ────────────────────────────────────────────────────
 
 def _score_to_color(score: float) -> str:

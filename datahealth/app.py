@@ -289,7 +289,7 @@ p, li, label { color: #334155; }
 """, unsafe_allow_html=True)
 
 # ── Imports ────────────────────────────────────────────────────
-from scorer import calculate_health_score, get_all_suggestions
+from scorer import calculate_health_score, get_all_suggestions, apply_fixes
 from report_generator import generate_pdf_report
 import visualisations as viz
 
@@ -377,6 +377,14 @@ if uploaded_file is not None:
         st.error(f"❌ Could not read file: {e}")
         st.stop()
 
+    # ── NEW: Data Sampling for large files ─────────────────────
+    if df.shape[0] > 100000:
+        st.warning(f"⚠️ Large dataset detected ({df.shape[0]:,} rows). Sampling 100,000 rows for analysis performance.")
+        df_full = df.copy()
+        df = df.sample(100000, random_state=42)
+    else:
+        df_full = df
+
     st.divider()
 
     # ── Dataset Preview ────────────────────────────────────────
@@ -459,8 +467,8 @@ if uploaded_file is not None:
     # ══════════════════════════════════════════════════════════
     #  DETAILED TABS
     # ══════════════════════════════════════════════════════════
-    tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "🔵 Completeness", "🟣 Uniqueness", "🟠 Consistency", "🟢 Validity", "🛠 Fix Suggestions"
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+        "🔵 Completeness", "🟣 Uniqueness", "🟠 Consistency", "🟢 Validity", "🛠 Fix Suggestions", "📈 Analytics"
     ])
 
     with tab1:
@@ -555,6 +563,30 @@ if uploaded_file is not None:
                 </div>
                 """, unsafe_allow_html=True)
 
+            # ── NEW: Automated Cleaning ────────────────────────
+            st.divider()
+            st.markdown("#### ⚡ Automated Data Cleaning")
+            st.info("Applying all fixes will handle missing values, standardize casing, strip whitespace, and clip outliers according to the recommendations above.")
+            
+            if st.button("🪄 Apply All Recommended Fixes", use_container_width=True):
+                with st.spinner("Cleaning dataset..."):
+                    cleaned_df = apply_fixes(df_full, result)
+                    st.session_state['cleaned_df'] = cleaned_df
+                st.success("✅ Dataset cleaned successfully! Previews below updated.")
+
+            if 'cleaned_df' in st.session_state:
+                st.markdown("##### Cleaned Data Preview (First 5 rows)")
+                st.dataframe(st.session_state['cleaned_df'].head(5), use_container_width=True)
+                
+                csv_clean = st.session_state['cleaned_df'].to_csv(index=False).encode("utf-8")
+                st.download_button(
+                    label="💾 Download Cleaned Dataset (CSV)",
+                    data=csv_clean,
+                    file_name=f"cleaned_{uploaded_file.name}",
+                    mime="text/csv",
+                    use_container_width=True
+                )
+
         st.divider()
         st.markdown("#### 📥 Download Report")
 
@@ -592,6 +624,27 @@ if uploaded_file is not None:
                 mime="application/pdf",
                 use_container_width=True
             )
+
+    # 📈 Analytics Tab Content
+    with tab6:
+        st.markdown("### 📈 Advanced Analytics")
+        st.markdown("Explore relationships and distributions within your numeric features.")
+        col_corr, col_info = st.columns([2, 1], gap="large")
+        with col_corr:
+            fig_corr = viz.correlation_heatmap(df_full)
+            st.plotly_chart(fig_corr, use_container_width=True, config={"displayModeBar": False})
+        with col_info:
+            st.markdown("""
+            <div class="metric-card" style="border-top:4px solid #2563eb; text-align:left; padding:1.2rem;">
+                <div class="metric-label">Relationship Analysis</div>
+                <div style="font-size:0.85rem; color:#64748b; line-height:1.6; margin-top:0.5rem;">
+                    The heatmap shows <b>Pearson Correlation</b> between numeric fields.<br><br>
+                    🔴 <b>High Positive</b>: Fields move together.<br>
+                    🔵 <b>High Negative</b>: Fields move oppositely.<br><br>
+                    <i>Tip: Values >0.9 may indicate redundant data.</i>
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
 
 else:
     st.markdown("<br>", unsafe_allow_html=True)
